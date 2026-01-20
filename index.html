@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calendrier Studio</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --sidebar-width: 20%;
+            --primary: #007AFF;
+            --bg-sidebar: #F5F5F7;
+            --bg-preview: #E8E8ED;
+            --border-color: #D1D1D6;
+            --text-main: #1D1D1F;
+            --text-secondary: #86868B;
+            --radius-input: 6px;
+            --font-stack: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-stack);
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            color: var(--text-main);
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            flex: 0 0 20%;
+            min-width: 280px; /* Un peu plus large pour les 3 champs */
+            background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            z-index: 10;
+        }
+
+        .sidebar-header {
+            padding: 20px 20px 10px 20px;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+        .sidebar-header h1 {
+            font-size: 14px; font-weight: 600; color: var(--text-secondary);
+            text-transform: uppercase; letter-spacing: 0.5px; margin: 0;
+        }
+
+        .sidebar-content { flex: 1; padding: 20px; overflow-y: auto; }
+        .sidebar-footer { padding: 20px; background: var(--bg-sidebar); border-top: 1px solid var(--border-color); }
+
+        /* --- PREVIEW --- */
+        .preview-area {
+            flex: 1;
+            background-color: var(--bg-preview);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: auto;
+            padding: 40px;
+        }
+
+        /* --- UI ELEMENTS --- */
+        .segmented-control {
+            display: flex; background: rgba(118, 118, 128, 0.12);
+            padding: 2px; border-radius: 8px; margin-bottom: 24px;
+        }
+        .segment-btn {
+            flex: 1; border: none; background: none; padding: 6px 10px;
+            font-size: 13px; font-weight: 500; border-radius: 6px;
+            cursor: pointer; color: var(--text-main); transition: all 0.2s ease;
+        }
+        .segment-btn.active { background: white; box-shadow: 0 1px 2px rgba(0,0,0,0.12); font-weight: 600; }
+
+        .control-group { margin-bottom: 20px; }
+        .control-group label {
+            display: block; font-size: 12px; font-weight: 500;
+            color: var(--text-secondary); margin-bottom: 8px;
+        }
+
+        /* Date Row specific */
+        .date-row {
+            display: flex;
+            gap: 8px;
+        }
+        .date-row input, .date-row select {
+            min-width: 0; /* Empêche le débordement flex */
+        }
+        #dayInput { flex: 0.8; }
+        #monthInput { flex: 2; }
+        #yearInput { flex: 1.2; }
+
+        /* General Inputs */
+        input, select {
+            width: 100%; padding: 8px 10px; border-radius: var(--radius-input);
+            border: 1px solid #d1d1d6; background: #fff; font-size: 13px;
+            font-family: inherit; color: var(--text-main); outline: none;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.02); appearance: none;
+        }
+        select {
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23007AFF%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+            background-repeat: no-repeat; background-position: right 10px center;
+            background-size: 10px; padding-right: 25px;
+        }
+        input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15); }
+        input[type="color"] { height: 35px; padding: 2px; cursor: pointer; }
+
+        .btn-primary {
+            background: var(--primary); color: white; border: none; padding: 10px 16px;
+            border-radius: 8px; font-size: 13px; font-weight: 600; width: 100%;
+            cursor: pointer; transition: background 0.2s;
+        }
+        .btn-primary:hover { background: #0062cc; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- CALENDAR RENDER --- */
+        #calendar-render {
+            background: white;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.05);
+            transition: all 0.3s ease; transform-origin: center top;
+            padding: 10mm; display: flex; flex-direction: column;
+        }
+
+        #cal-header { text-align: center; margin-bottom: 15px; }
+        #cal-title { font-size: 32px; font-weight: 700; margin: 0; text-transform: capitalize; color: inherit; }
+        
+        .cal-grid {
+            display: grid; grid-template-columns: repeat(7, 1fr); flex-grow: 1;
+            border-top: 1px solid currentColor; border-left: 1px solid currentColor;
+        }
+        .cal-cell {
+            border-right: 1px solid currentColor; border-bottom: 1px solid currentColor;
+            padding: 6px; min-height: 60px; position: relative;
+        }
+        .cal-cell.header {
+            text-align: center; padding: 12px 0; text-transform: capitalize;
+            height: auto; min-height: auto; font-weight: 600; font-size: 14px;
+        }
+        .cal-num { font-weight: 600; font-size: 18px; }
+        .weekend-bg { background-color: rgba(0,0,0,0.04); }
+
+        .view-year { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; height: 100%; }
+        .mini-month { border: 1px solid currentColor; padding: 5px; }
+        .mini-month h3 { text-align: center; font-size: 12px; margin: 0 0 5px 0; text-transform: uppercase; }
+        .mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; }
+        .mini-cell { font-size: 8px; text-align: center; padding: 2px 0; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h1>Studio Calendrier</h1>
+        </div>
+
+        <div class="sidebar-content">
+            <div class="segmented-control">
+                <button class="segment-btn active" onclick="switchTab('preview')">Aperçu</button>
+                <button class="segment-btn" onclick="switchTab('details')">Options</button>
+            </div>
+
+            <div id="tab-preview" class="tab-content active">
+                <div class="control-group">
+                    <label>Date de référence</label>
+                    <div class="date-row">
+                        <input type="number" id="dayInput" placeholder="J" min="1" max="31">
+                        <select id="monthInput">
+                            <option value="0">Janvier</option>
+                            <option value="1">Février</option>
+                            <option value="2">Mars</option>
+                            <option value="3">Avril</option>
+                            <option value="4">Mai</option>
+                            <option value="5">Juin</option>
+                            <option value="6">Juillet</option>
+                            <option value="7">Août</option>
+                            <option value="8">Septembre</option>
+                            <option value="9">Octobre</option>
+                            <option value="10">Novembre</option>
+                            <option value="11">Décembre</option>
+                        </select>
+                        <input type="number" id="yearInput" placeholder="Année">
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Vue</label>
+                    <select id="viewType" onchange="render()">
+                        <option value="month" selected>Mois</option>
+                        <option value="week">Semaine</option>
+                        <option value="year">Année</option>
+                    </select>
+                </div>
+                <p style="font-size: 11px; color: #86868b; line-height: 1.4;">
+                    L'aperçu se met à jour automatiquement.
+                </p>
+            </div>
+
+            <div id="tab-details" class="tab-content">
+                <div class="control-group">
+                    <label>Orientation</label>
+                    <select id="orientation" onchange="updateCanvasSize()">
+                        <option value="landscape">Paysage (A4)</option>
+                        <option value="portrait">Portrait (A4)</option>
+                    </select>
+                </div>
+                
+                <div class="control-group">
+                    <label>Premier jour</label>
+                    <select id="startDay" onchange="render()">
+                        <option value="1">Lundi</option>
+                        <option value="0">Dimanche</option>
+                    </select>
+                </div>
+
+                <hr style="border: 0; border-top: 1px solid #e5e5e5; margin: 20px 0;">
+
+                <div class="control-group">
+                    <label>Police</label>
+                    <select id="fontFamily" onchange="render()">
+                        <option value="sans">Système (San Francisco)</option>
+                        <option value="serif">Classique (Times)</option>
+                        <option value="mono">Technique (Mono)</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>Couleur du texte</label>
+                    <input type="color" id="textColor" value="#000000" onchange="render()">
+                </div>
+                
+                <div class="control-group">
+                    <label>Fond En-tête</label>
+                    <input type="color" id="headerBg" value="#f2f2f2" onchange="render()">
+                </div>
+
+                <div class="control-group">
+                    <label>Marquer Week-ends</label>
+                    <select id="highlightWeekend" onchange="render()">
+                        <option value="true">Oui</option>
+                        <option value="false">Non</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-footer">
+            <button class="btn-primary" onclick="generatePDF()">Sauvegarder PDF</button>
+        </div>
+    </div>
+
+    <div class="preview-area">
+        <div id="calendar-render"></div>
+    </div>
+
+<script>
+    // --- State ---
+    const state = {
+        date: new Date(), // DÉFAUT: Date actuelle
+        view: 'month',
+        startDay: 1,
+        orientation: 'landscape',
+        styles: {
+            font: 'sans', textColor: '#000000', headerBg: '#f2f2f2', highlightWeekend: 'true'
+        }
+    };
+
+    // --- Init ---
+    document.addEventListener('DOMContentLoaded', () => {
+        // Remplir les champs avec la date actuelle
+        document.getElementById('dayInput').value = state.date.getDate();
+        document.getElementById('monthInput').value = state.date.getMonth();
+        document.getElementById('yearInput').value = state.date.getFullYear();
+
+        render();
+        updateCanvasSize();
+    });
+
+    // --- Date Inputs Logic ---
+    function updateStateDate() {
+        const d = parseInt(document.getElementById('dayInput').value) || 1;
+        const m = parseInt(document.getElementById('monthInput').value);
+        const y = parseInt(document.getElementById('yearInput').value) || new Date().getFullYear();
+        
+        state.date = new Date(y, m, d);
+        render();
+    }
+
+    // Attach listeners to the 3 fields
+    ['dayInput', 'monthInput', 'yearInput'].forEach(id => {
+        document.getElementById(id).addEventListener('change', updateStateDate);
+        // Also update on keyup for numbers for snappier feel
+        if(id !== 'monthInput') {
+            document.getElementById(id).addEventListener('keyup', updateStateDate);
+        }
+    });
+
+    // --- UI Helpers ---
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.segment-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(`tab-${tabName}`).classList.add('active');
+        const index = tabName === 'preview' ? 0 : 1;
+        document.querySelectorAll('.segment-btn')[index].classList.add('active');
+    }
+
+    function updateCanvasSize() {
+        const orientation = document.getElementById('orientation').value;
+        state.orientation = orientation;
+        const canvas = document.getElementById('calendar-render');
+        if(orientation === 'landscape') {
+            canvas.style.width = '297mm'; canvas.style.height = '210mm';
+        } else {
+            canvas.style.width = '210mm'; canvas.style.height = '297mm';
+        }
+    }
+
+    // --- Calendar Logic ---
+    function getDaysInMonth(year, month) { return new Date(year, month + 1, 0).getDate(); }
+    
+    function getDayOfWeek(date) {
+        let day = date.getDay();
+        if (state.startDay == 1) day = day === 0 ? 6 : day - 1;
+        return day;
+    }
+
+    function render() {
+        state.view = document.getElementById('viewType').value;
+        state.startDay = parseInt(document.getElementById('startDay').value);
+        state.styles.font = document.getElementById('fontFamily').value === 'serif' ? 'Times New Roman, serif' : 
+                            (document.getElementById('fontFamily').value === 'mono' ? 'Courier New, monospace' : 'var(--font-stack)');
+        state.styles.textColor = document.getElementById('textColor').value;
+        state.styles.headerBg = document.getElementById('headerBg').value;
+        state.styles.highlightWeekend = document.getElementById('highlightWeekend').value === 'true';
+
+        const container = document.getElementById('calendar-render');
+        container.innerHTML = '';
+        container.style.fontFamily = state.styles.font;
+        container.style.color = state.styles.textColor;
+
+        if (state.view === 'month') renderMonthView(container);
+        else if (state.view === 'week') renderWeekView(container);
+        else if (state.view === 'year') renderYearView(container);
+    }
+
+    // --- View: Month ---
+    function renderMonthView(container) {
+        const year = state.date.getFullYear();
+        const month = state.date.getMonth();
+        const monthNames = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+        
+        const header = document.createElement('div');
+        header.id = 'cal-header';
+        header.innerHTML = `<h2 id="cal-title">${monthNames[month]} ${year}</h2>`;
+        container.appendChild(header);
+
+        const grid = document.createElement('div');
+        grid.className = 'cal-grid';
+        
+        const daysFr = state.startDay == 1 
+            ? ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] 
+            : ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+
+        daysFr.forEach(d => {
+            const cell = document.createElement('div');
+            cell.className = 'cal-cell header';
+            cell.style.backgroundColor = state.styles.headerBg;
+            cell.innerText = d;
+            grid.appendChild(cell);
+        });
+
+        const daysInMonth = getDaysInMonth(year, month);
+        const startingSlot = getDayOfWeek(new Date(year, month, 1));
+
+        for(let i=0; i<startingSlot; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cal-cell';
+            cell.style.backgroundColor = 'rgba(0,0,0,0.02)';
+            grid.appendChild(cell);
+        }
+
+        for(let i=1; i<=daysInMonth; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cal-cell';
+            const currentObj = new Date(year, month, i);
+            const standardDay = currentObj.getDay();
+            if(state.styles.highlightWeekend && (standardDay === 0 || standardDay === 6)) cell.classList.add('weekend-bg');
+            cell.innerHTML = `<span class="cal-num">${i}</span>`;
+            grid.appendChild(cell);
+        }
+
+        const totalSlots = startingSlot + daysInMonth;
+        const totalRows = Math.ceil(totalSlots / 7);
+        const remaining = (totalRows * 7) - totalSlots;
+        for(let i=0; i<remaining; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'cal-cell';
+            cell.style.backgroundColor = 'rgba(0,0,0,0.02)';
+            grid.appendChild(cell);
+        }
+        container.appendChild(grid);
+    }
+
+    // --- View: Week ---
+    function renderWeekView(container) {
+        const curr = new Date(state.date);
+        const day = curr.getDay();
+        const startOffset = state.startDay === 1 ? (day === 0 ? -6 : 1 - day) : -day;
+        const first = new Date(curr.setDate(curr.getDate() + startOffset));
+        
+        const getWeekNum = (d) => {
+            d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+            d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay()||7));
+            var yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+            return Math.ceil((((d - yearStart) / 86400000) + 1)/7);
+        }
+
+        const header = document.createElement('div');
+        header.id = 'cal-header';
+        header.innerHTML = `<h2 id="cal-title">Semaine ${getWeekNum(first)} - ${first.getFullYear()}</h2>`;
+        container.appendChild(header);
+
+        const wrapper = document.createElement('div');
+        wrapper.style.display = 'grid';
+        wrapper.style.gridTemplateColumns = 'repeat(7, 1fr)';
+        wrapper.style.height = '100%';
+        wrapper.style.border = '1px solid currentColor';
+        wrapper.style.borderRight = 'none';
+
+        for (let i = 0; i < 7; i++) {
+            let next = new Date(first);
+            next.setDate(first.getDate() + i);
+            const col = document.createElement('div');
+            col.style.borderRight = '1px solid currentColor';
+            col.style.display = 'flex';
+            col.style.flexDirection = 'column';
+
+            const dName = next.toLocaleDateString('fr-FR', { weekday: 'long' });
+            const dNum = next.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+
+            const head = document.createElement('div');
+            head.style.backgroundColor = state.styles.headerBg;
+            head.style.padding = '10px';
+            head.style.textAlign = 'center';
+            head.style.borderBottom = '1px solid currentColor';
+            head.innerHTML = `<div style="text-transform:capitalize; font-weight:bold">${dName}</div><div>${dNum}</div>`;
+            
+            const body = document.createElement('div');
+            body.style.flexGrow = '1';
+            if(state.styles.highlightWeekend && (next.getDay() === 0 || next.getDay() === 6)) body.classList.add('weekend-bg');
+            col.appendChild(head); col.appendChild(body);
+            wrapper.appendChild(col);
+        }
+        container.appendChild(wrapper);
+    }
+
+    // --- View: Year ---
+    function renderYearView(container) {
+        const year = state.date.getFullYear();
+        const header = document.createElement('div');
+        header.id = 'cal-header';
+        header.innerHTML = `<h2 id="cal-title">Année ${year}</h2>`;
+        header.style.marginBottom = '10px';
+        container.appendChild(header);
+
+        const grid = document.createElement('div');
+        grid.className = 'view-year';
+        const monthNames = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+
+        for(let m=0; m<12; m++) {
+            const mDiv = document.createElement('div');
+            mDiv.className = 'mini-month';
+            mDiv.style.borderColor = 'currentColor';
+            mDiv.innerHTML = `<h3>${monthNames[m]}</h3>`;
+
+            const mGrid = document.createElement('div');
+            mGrid.className = 'mini-grid';
+            const daysShort = state.startDay == 1 ? ["L", "M", "M", "J", "V", "S", "D"] : ["D", "L", "M", "M", "J", "V", "S"];
+            
+            daysShort.forEach(d => {
+                const dCell = document.createElement('div');
+                dCell.className = 'mini-cell';
+                dCell.style.fontWeight = 'bold';
+                dCell.innerText = d;
+                mGrid.appendChild(dCell);
+            });
+
+            const daysInM = getDaysInMonth(year, m);
+            let startD = new Date(year, m, 1).getDay();
+            if (state.startDay == 1) startD = startD === 0 ? 6 : startD - 1;
+
+            for(let k=0; k<startD; k++) mGrid.appendChild(document.createElement('div'));
+            for(let k=1; k<=daysInM; k++) {
+                const dayC = document.createElement('div');
+                dayC.className = 'mini-cell';
+                dayC.innerText = k;
+                mGrid.appendChild(dayC);
+            }
+            mDiv.appendChild(mGrid);
+            grid.appendChild(mDiv);
+        }
+        container.appendChild(grid);
+    }
+
+    function generatePDF() {
+        const element = document.getElementById('calendar-render');
+        const year = state.date.getFullYear();
+        let filename = "calendrier.pdf";
+        if(state.view === 'month') {
+            const month = state.date.toLocaleDateString('fr-FR', { month: 'long' });
+            filename = `${month}_${year}.pdf`;
+        } else if (state.view === 'year') filename = `Annee_${year}.pdf`;
+        else filename = `Semaine_Custom_${year}.pdf`;
+
+        const opt = {
+            margin: 0,
+            filename: filename,
+            image: { type: 'jpeg', quality: 1 },
+            html2canvas: { scale: 2, useCORS: true },
+            jsPDF: { unit: 'mm', format: state.orientation === 'landscape' ? 'a4' : 'a4', orientation: state.orientation === 'landscape' ? 'l' : 'p' }
+        };
+        html2pdf().set(opt).from(element).save();
+    }
+</script>
+</body>
+</html>
