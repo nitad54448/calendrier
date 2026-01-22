@@ -16,6 +16,10 @@
             --text-secondary: #86868B;
             --radius-input: 6px;
             --font-stack: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+            
+            /* Font Size Variables */
+            --lbl-font-size: 14px; /* For Day Names */
+            --num-font-size: 18px; /* For Date Numbers */
         }
 
         * { box-sizing: border-box; }
@@ -50,7 +54,7 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            overflow: hidden; /* Empêche le scroll, on utilise le zoom */
+            overflow: hidden; 
             padding: 20px;
             position: relative;
         }
@@ -71,6 +75,8 @@
         select { background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23007AFF%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 10px; padding-right: 25px; }
         input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15); }
         input[type="color"] { height: 35px; padding: 2px; cursor: pointer; }
+        
+        input[type="range"] { width: 100%; cursor: pointer; }
 
         .btn-primary { background: var(--primary); color: white; border: none; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; width: 100%; cursor: pointer; transition: background 0.2s; }
         .btn-primary:hover { background: #0062cc; }
@@ -83,23 +89,55 @@
         #calendar-render {
             background: white;
             box-shadow: 0 20px 40px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.05);
-            /* Important: dimensions fixes (A4) mais on scale visuellement */
             width: 297mm;
             height: 210mm;
             padding: 10mm;
             display: flex; 
             flex-direction: column;
-            transform-origin: center center; /* Le zoom se fait depuis le centre */
-            transition: transform 0.1s linear; /* Fluide mais rapide */
+            transform-origin: center center;
+            transition: transform 0.1s linear;
         }
 
         #cal-header { text-align: center; margin-bottom: 15px; }
         #cal-title { font-size: 32px; font-weight: 700; margin: 0; text-transform: capitalize; color: inherit; }
         
         .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); flex-grow: 1; border-top: 1px solid currentColor; border-left: 1px solid currentColor; }
-        .cal-cell { border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; padding: 6px; min-height: 60px; position: relative; }
-        .cal-cell.header { text-align: center; padding: 12px 0; text-transform: capitalize; height: auto; min-height: auto; font-weight: 600; font-size: 14px; }
-        .cal-num { font-weight: 600; font-size: 18px; }
+        
+        /* STANDARD CELL (Dates) - Top Left */
+        .cal-cell { 
+            border-right: 1px solid currentColor; 
+            border-bottom: 1px solid currentColor; 
+            padding: 6px; 
+            min-height: 60px; 
+            position: relative;
+            /* Default block display keeps content top-left */
+        }
+        
+        /* HEADER CELL (Labels like Lundi) - Centered */
+        .cal-cell.header { 
+            padding: 12px 0; 
+            text-transform: capitalize; 
+            height: auto; 
+            min-height: auto; 
+            font-weight: 600; 
+            /* Font size controlled by variable */
+            font-size: var(--lbl-font-size); 
+            
+            /* Center alignment */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* NUMBER STYLING */
+        .cal-num { 
+            font-weight: 600; 
+            /* Font size controlled by variable */
+            font-size: var(--num-font-size); 
+            display: block;
+            line-height: 1;
+        }
+        
         .weekend-bg { background-color: rgba(0,0,0,0.04); }
 
         .view-year { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; height: 100%; }
@@ -170,7 +208,25 @@
                         <option value="0">Dimanche</option>
                     </select>
                 </div>
+                
                 <hr style="border: 0; border-top: 1px solid #e5e5e5; margin: 20px 0;">
+                
+                <div class="control-group">
+                    <label>Taille Jours (Lundi...)</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <input type="range" id="lblSizeRange" min="8" max="40" value="14" step="1" oninput="render()">
+                        <span id="lblSizeDisplay" style="font-size: 12px; color: #86868B; width: 25px;">14</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>Taille Dates (1, 2, 3...)</label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <input type="range" id="numSizeRange" min="12" max="100" value="18" step="1" oninput="render()">
+                        <span id="numSizeDisplay" style="font-size: 12px; color: #86868B; width: 25px;">18</span>
+                    </div>
+                </div>
+
                 <div class="control-group">
                     <label>Police</label>
                     <select id="fontFamily" onchange="render()">
@@ -212,7 +268,14 @@
         view: 'month',
         startDay: 1,
         orientation: 'landscape',
-        styles: { font: 'sans', textColor: '#000000', headerBg: '#f2f2f2', highlightWeekend: 'true' }
+        styles: { 
+            font: 'sans', 
+            textColor: '#000000', 
+            headerBg: '#f2f2f2', 
+            highlightWeekend: 'true',
+            lblFontSize: 14,
+            numFontSize: 18
+        }
     };
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -221,7 +284,7 @@
         document.getElementById('yearInput').value = state.date.getFullYear();
         render();
         updateCanvasOrientation();
-        window.addEventListener('resize', fitToScreen); // Ajuste si on redimensionne la fenêtre
+        window.addEventListener('resize', fitToScreen);
     });
 
     function updateStateDate() {
@@ -253,37 +316,21 @@
         } else {
             canvas.style.width = '210mm'; canvas.style.height = '297mm';
         }
-        // Après avoir changé la taille physique, on doit recalculer le zoom
         setTimeout(fitToScreen, 10);
     }
 
-    // --- LE CŒUR DU SYSTÈME DE REDIMENSIONNEMENT ---
     function fitToScreen() {
         const previewArea = document.querySelector('.preview-area');
         const calendar = document.getElementById('calendar-render');
-        
-        // Marge de sécurité (padding visuel autour du papier)
         const margin = 60; 
-
-        // Dimensions disponibles
         const availableWidth = previewArea.clientWidth - margin;
         const availableHeight = previewArea.clientHeight - margin;
-
-        // Dimensions réelles du papier (en pixels une fois rendu par le navigateur)
-        // Note: offsetWidth récupère la largeur CSS (mm) convertie en px
         const paperWidth = calendar.offsetWidth;
         const paperHeight = calendar.offsetHeight;
-
-        // Calcul du ratio (le plus petit des deux pour que tout rentre)
-        const scaleX = availableWidth / paperWidth;
-        const scaleY = availableHeight / paperHeight;
-        const scale = Math.min(scaleX, scaleY, 1); // Max 1 pour ne pas grossir si l'écran est géant
-
-        // Application du zoom
+        const scale = Math.min(availableWidth / paperWidth, availableHeight / paperHeight, 1); 
         calendar.style.transform = `scale(${scale})`;
     }
 
-    // --- RENDER LOGIC (inchangée, juste simplifiée pour la lecture) ---
     function getDaysInMonth(year, month) { return new Date(year, month + 1, 0).getDate(); }
     function getDayOfWeek(date) {
         let day = date.getDay();
@@ -299,17 +346,30 @@
         state.styles.textColor = document.getElementById('textColor').value;
         state.styles.headerBg = document.getElementById('headerBg').value;
         state.styles.highlightWeekend = document.getElementById('highlightWeekend').value === 'true';
+        
+        // --- NEW: Collect Separated Font Sizes ---
+        const lblSize = document.getElementById('lblSizeRange').value;
+        const numSize = document.getElementById('numSizeRange').value;
+        state.styles.lblFontSize = lblSize;
+        state.styles.numFontSize = numSize;
+        
+        // Update display numbers next to sliders
+        document.getElementById('lblSizeDisplay').innerText = lblSize;
+        document.getElementById('numSizeDisplay').innerText = numSize;
 
         const container = document.getElementById('calendar-render');
         container.innerHTML = '';
         container.style.fontFamily = state.styles.font;
         container.style.color = state.styles.textColor;
+        
+        // --- NEW: Apply CSS Variables ---
+        container.style.setProperty('--lbl-font-size', state.styles.lblFontSize + 'px');
+        container.style.setProperty('--num-font-size', state.styles.numFontSize + 'px');
 
         if (state.view === 'month') renderMonthView(container);
         else if (state.view === 'week') renderWeekView(container);
         else if (state.view === 'year') renderYearView(container);
         
-        // Recalculer l'échelle après le rendu du contenu
         fitToScreen();
     }
 
@@ -332,6 +392,7 @@
 
         daysFr.forEach(d => {
             const cell = document.createElement('div');
+            // 'header' class triggers the centering and label font size
             cell.className = 'cal-cell header';
             cell.style.backgroundColor = state.styles.headerBg;
             cell.innerText = d;
@@ -350,6 +411,7 @@
 
         for(let i=1; i<=daysInMonth; i++) {
             const cell = document.createElement('div');
+            // Standard 'cal-cell' keeps content Top-Left
             cell.className = 'cal-cell';
             const currentObj = new Date(year, month, i);
             const standardDay = currentObj.getDay();
@@ -358,7 +420,6 @@
             grid.appendChild(cell);
         }
         
-        // Combler les vides
         const totalSlots = startingSlot + daysInMonth;
         const totalRows = Math.ceil(totalSlots / 7);
         const remaining = (totalRows * 7) - totalSlots;
@@ -409,10 +470,13 @@
             const head = document.createElement('div');
             head.style.backgroundColor = state.styles.headerBg;
             head.style.padding = '10px'; head.style.textAlign = 'center'; head.style.borderBottom = '1px solid currentColor';
-            head.innerHTML = `<div style="text-transform:capitalize; font-weight:bold">${dName}</div><div>${dNum}</div>`;
+            // Applied label style here
+            head.style.fontSize = 'var(--lbl-font-size)';
+            head.innerHTML = `<div style="text-transform:capitalize; font-weight:bold">${dName}</div><div style="font-size:var(--num-font-size)">${dNum}</div>`;
             
             const body = document.createElement('div');
             body.style.flexGrow = '1';
+            
             if(state.styles.highlightWeekend && (next.getDay() === 0 || next.getDay() === 6)) body.classList.add('weekend-bg');
             col.appendChild(head); col.appendChild(body);
             wrapper.appendChild(col);
@@ -463,14 +527,9 @@
         container.appendChild(grid);
     }
 
-    // --- PDF GENERATION ---
     function generatePDF() {
         const element = document.getElementById('calendar-render');
-        
-        // 1. Sauvegarder le transform actuel
         const originalTransform = element.style.transform;
-        
-        // 2. Remettre à l'échelle 1 (taille réelle A4) pour que html2pdf scanne la bonne résolution
         element.style.transform = 'scale(1)';
         
         const year = state.date.getFullYear();
@@ -489,7 +548,6 @@
             jsPDF: { unit: 'mm', format: state.orientation === 'landscape' ? 'a4' : 'a4', orientation: state.orientation === 'landscape' ? 'l' : 'p' }
         };
 
-        // 3. Générer et restaurer le zoom à la fin
         html2pdf().set(opt).from(element).save().then(() => {
             element.style.transform = originalTransform;
         });
