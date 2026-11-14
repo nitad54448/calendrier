@@ -291,7 +291,10 @@
         const d = parseInt(document.getElementById('dayInput').value) || 1;
         const m = parseInt(document.getElementById('monthInput').value);
         const y = parseInt(document.getElementById('yearInput').value) || new Date().getFullYear();
-        state.date = new Date(y, m, d);
+        const maxDay = new Date(y, m + 1, 0).getDate();
+        const clampedDay = Math.min(Math.max(1, d), maxDay);
+        document.getElementById('dayInput').value = clampedDay;
+        state.date = new Date(y, m, clampedDay);
         render();
     }
     ['dayInput', 'monthInput', 'yearInput'].forEach(id => {
